@@ -27,7 +27,7 @@
 #       # php_fastcgi localhost:9000
 #}
 
-raspberrypi.tailbcafe5.ts.net:80 {
+pion.tailbcafe5.ts.net:80 {
 	redir https://{host}{uri} permanent
 }
 
@@ -44,23 +44,23 @@ raspberrypi.tailbcafe5.ts.net:80 {
 	import site
 }
 
-localhost, raspberrypi {
+localhost, pion {
 	tls internal
 
 	import site
 }
 
-raspberrypi.tailbcafe5.ts.net {
+pion.tailbcafe5.ts.net {
 	import site
 }
 
-localhost:8123, raspberrypi:8123 {
+localhost:8123, pion:8123 {
 	tls internal
 
 	reverse_proxy vaultwarden:80
 }
 
-raspberrypi.tailbcafe5.ts.net:8123 {
+pion.tailbcafe5.ts.net:8123 {
 	reverse_proxy vaultwarden:80
 }
 

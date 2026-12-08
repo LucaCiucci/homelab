@@ -45,7 +45,76 @@ This configuration expects a `btrfs` mounted at `/media/luca/rpi-data`, with the
 subvolumes listed in [`.env.raspberry`](.env.raspberry) created. Snapshots will be
 saved in `/media/luca/rpi-data/.snapshots`.
 
+### WiFi setup
+
+The Raspberry Pi Imager Wi-Fi profile is stored in `/etc/netplan/` and uses
+NetworkManager as its renderer. The other saved networks can be restored from
+their old NetworkManager profiles; they do not need to be translated to YAML.
+
+Assuming the old `.nmconnection` files are in `~/old/`, restore them with root
+ownership and restricted permissions. Skip the network already created by the
+Imager to avoid a duplicate profile:
+```bash
+cd ~
+for profile in old/*.nmconnection; do
+  [ "$(basename "$profile")" = 'TIM-04840464_5G_EXT.nmconnection' ] && continue
+  sudo install -o root -g root -m 600 "$profile" /etc/NetworkManager/system-connections/
+done
+sudo nmcli connection reload
+nmcli -f NAME,UUID,TYPE,DEVICE connection show
+```
+
+The restored profiles retain their autoconnect priorities. Set the Imager
+profile's priority to match its old profile (101), using the UUID shown by
+`nmcli` if it differs after a reinstall:
+
+```bash
+sudo nmcli connection modify 01e35d23-125c-3d4a-a125-ecb59bb2bc62 \
+  connection.autoconnect-priority 101
+```
+
+NetworkManager saved this setting to the profile's Netplan YAML as
+`connection.autoconnect-priority` under `networkmanager.passthrough`. Higher
+priorities are preferred when autoconnecting. The configured priorities are:
+`Luca` 102; `PosteMobile-35852391` and `TIM-04840464_5G_EXT` 101;
+`GEAWARE_LAB` and `TIM-04840464` 100; and `GEAWARE` 99.
+
+Check the saved priorities with:
+
+```bash
+for uuid in $(nmcli -g UUID,TYPE connection show | awk -F: '$2 == "802-11-wireless" {print $1}'); do
+  nmcli -g connection.id,connection.autoconnect-priority connection show "$uuid" |
+    paste -sd ' ' -
+done
+```
+
+The profiles contain Wi-Fi passwords, so keep backups private. When connected
+remotely, avoid restarting NetworkManager or applying Netplan without another
+way to access the Pi.
+
+### Configure etckeeper
+
+```bash
+sudo apt update
+sudo apt install etckeeper
+sudo etckeeper init
+sudo git -C /etc status
+sudo git -C /etc log --oneline -5
+```
+
+### Setup tailscale access
+
+```bash
+curl -fsSL https://tailscale.com/install.sh | sh
+sudo tailscale up
+```
+
 ### Creating the btrfs subvolumes
+
+Install btrfs-progs if not already installed:
+```bash
+sudo apt install btrfs-progs
+```
 
 To create the subvolumes, I run:
 ```bash
@@ -58,7 +127,9 @@ The full list of subvolumes to be created is in [`.env.raspberry`](.env.raspberr
 
 ### Setup disk mount
 
-During a the boot, docker could start the services before the disk is mounted, causing them to see an empty directory instead of the data. To avoid this, we have to ensure that the disk is mounted before docker starts.
+First, [install docker](https://docs.docker.com/engine/install/debian/).
+
+During the boot, docker could start the services before the disk is mounted, causing them to see an empty directory instead of the data. To avoid this, we have to ensure that the disk is mounted before docker starts.
 
 To do this, we first find the UUID of the disk with:
 ```bash
