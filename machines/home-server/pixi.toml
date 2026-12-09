@@ -1,0 +1,11 @@
+[workspace]
+authors = ["Luca Ciucci <luca.ciucci99@gmail.com>"]
+channels = ['conda-forge']
+name = "home-server"
+platforms = ['linux-64', 'linux-aarch64']
+version = "0.1.0"
+
+[tasks]
+
+[dependencies]
+nushell = ">=0.117.0,<0.118"

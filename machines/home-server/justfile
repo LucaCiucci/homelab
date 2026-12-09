@@ -1,0 +1,27 @@
+#!/usr/bin/env -S pixi run -- just --justfile
+
+set fallback := true
+
+[private]
+default:
+    @just --list
+    @exit 1
+
+git-pull:
+    git pull --rebase
+
+usbip-list:
+    docker compose exec usbip usbip list --local
+
+devices: usbip-list
+    #!/usr/bin/env nu
+    let usbip_list = docker compose exec usbip usbip list --parsable --local
+        | lines
+        | parse --regex "busid=(?<busid>.*)#usbid=(?<usbid>.*)#"
+    $usbip_list | table | print
+
+usbip-bind BUS_ID:
+    docker compose exec usbip usbip bind "--busid={{BUS_ID}}"
+
+usbip-unbind BUS_ID:
+    docker compose exec usbip usbip unbind "--busid={{BUS_ID}}"

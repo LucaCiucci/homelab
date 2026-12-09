@@ -1,0 +1,5 @@
+devices:
+- name: ESP32
+  description: |
+    DOIT ESP32 DEVKIT V1 in a wroom-32 module
+
