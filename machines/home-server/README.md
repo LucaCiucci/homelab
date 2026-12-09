@@ -7,6 +7,7 @@ Main services:
 - Samba
 - Vaultwarden
 - Glances
+- USB/IP for sharing selected USB devices
 - restic server
 - Caddy to glue everything together
 
@@ -108,6 +109,64 @@ sudo git -C /etc log --oneline -5
 curl -fsSL https://tailscale.com/install.sh | sh
 sudo tailscale up
 ```
+
+### USB/IP
+
+The `usbip` Compose service shares selected USB devices over the network. It
+uses the Pi's kernel USB/IP driver and needs privileged access to the host and a
+writable `/sys` mount. Devices are selected manually; the service does not
+automatically export everything plugged into the Pi.
+
+On the Pi, check that the host driver is available and load it at boot:
+
+```bash
+sudo modprobe usbip-host
+echo usbip-host | sudo tee /etc/modules-load.d/usbip.conf
+```
+
+If `modprobe` fails, the running kernel needs USB/IP host support before the
+service can work. Installing the `usbip` tools on the host is not required: the
+container provides them.
+
+USB/IP has no built-in authentication or authorization. The service defaults
+to listening on `127.0.0.1` only. To allow trusted Tailscale clients, set
+`USBIP_BIND_ADDRESS` in the Compose `.env` file to the Pi's Tailscale IPv4
+address (find it with `tailscale ip -4`), then start the service:
+
+```bash
+docker compose up -d --build usbip
+```
+
+Use Tailscale access controls to limit which clients can reach port 3240, and do
+not expose it to the public internet. If the Tailscale address changes, update
+`.env` and recreate the container. Docker-published ports may bypass normal
+host firewall rules.
+
+List devices and bind only the device to share, replacing `1-2` with its bus ID:
+
+```bash
+docker compose exec usbip usbip list --local
+docker compose exec usbip usbip bind --busid=1-2
+```
+
+Binding transfers the device away from its normal host driver. Do not bind the
+Pi's storage, boot device, or other devices it needs. Bus IDs may change after a
+reboot or reconnect; check the list again and rebind as needed. Binding is not
+automatically restored by this service.
+
+On a Linux client with USB/IP tools and the `vhci-hcd` kernel module installed,
+list and attach the device using the Pi's Tailscale address and the exported bus
+ID:
+
+```bash
+sudo modprobe vhci-hcd
+usbip list --remote=PI_TAILSCALE_IP
+sudo usbip attach --remote=PI_TAILSCALE_IP --busid=1-2
+```
+
+Use `usbip port` on the client to find the assigned port, then
+`sudo usbip detach --port=PORT` to disconnect it. To return the device to the
+Pi, run `docker compose exec usbip usbip unbind --busid=1-2` on the Pi.
 
 ### Creating the btrfs subvolumes
 

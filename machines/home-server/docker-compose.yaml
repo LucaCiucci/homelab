@@ -78,6 +78,16 @@ services:
     pid: host
     privileged: true
 
+  usbip:
+    build: ./usbip
+    container_name: usbip
+    restart: unless-stopped
+    privileged: true
+    ports:
+    - "${USBIP_BIND_ADDRESS:-127.0.0.1}:3240:3240"
+    volumes:
+    - /sys:/sys:rw
+
   vaultwarden:
     image: vaultwarden/server:latest
     container_name: vaultwarden
